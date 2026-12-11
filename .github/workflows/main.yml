@@ -31,7 +31,7 @@ jobs:
         run: pipx install codespell==2.4.3
 
       - name: Check spelling
-        run: codespell --skip="./sig,./doc,./coverage,./vendor,./spec/fixtures"
+        run: codespell --skip="./sig,./doc,./coverage,./vendor,./lib/url_extract/normalization/named_character_references.rb,./spec/fixtures"
 
       - name: Check code standards
         run: bundle exec rubocop

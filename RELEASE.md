@@ -18,7 +18,7 @@ Steps to release a new version:
    bundle update && bundle update --bundler && \
    bundle exec rspec && \
    bundle exec rubocop -A && \
-   codespell --skip="./sig,./doc,./coverage,./spec/fixtures" && \
+   codespell --skip="./sig,./doc,./coverage,./lib/url_extract/normalization/named_character_references.rb,./spec/fixtures" && \
    bundle exec rake release:lockfile
    ```
 
