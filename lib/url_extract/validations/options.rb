@@ -64,6 +64,8 @@ class UrlExtract
 
         def check_trim_brackets(value) = check_boolean(:trim_brackets, value)
 
+        def check_normalize(value) = check_boolean(:normalize, value)
+
         def check_on_encoding_error(value)
           return if ON_ENCODING_ERROR.include?(value)
 

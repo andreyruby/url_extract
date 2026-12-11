@@ -42,6 +42,7 @@ class UrlExtract
     trim: %w[? ! . , : ; * _ ~ ' ’ ” » ›].freeze,
     trim_html_entities: true,
     trim_brackets: true,
+    normalize: false,
     on_encoding_error: :warn
   }.freeze
 
@@ -114,6 +115,37 @@ class UrlExtract
   # UrlExtract.scan("(See https://example.com/x)", trim_brackets: false).map(&:url) # => ["https://example.com/x)"]
   # ```
   #
+  # With `normalize: true`, gives each match the normalized URL too, `Match#normalized_url`: the URL after the trim,
+  # as a browser gives the URL of a link of an HTML page, by the HTML and URL Standards. It decodes each HTML
+  # entity, lowercases the scheme and the host, writes a host that is not ASCII in punycode, resolves `..`,
+  # removes the default port, and percent-encodes spaces and characters that are not ASCII. `Match#url` stays
+  # the URL as the text writes it:
+  #
+  # ```ruby
+  # match = UrlExtract.scan(%(<a href="HTTPS://Bücher.example:443/a/../b?q=r&eacute;sum&eacute;&amp;c=1">), normalize: true).first
+  # match.normalized_url # => "https://xn--bcher-kva.example/b?q=r%C3%A9sum%C3%A9&c=1"
+  # match.url            # => "HTTPS://Bücher.example:443/a/../b?q=r&eacute;sum&eacute;&amp;c=1"
+  # ```
+  #
+  # With `normalize: true`, a URL with no scheme, such as from the prefix `www.`, gets `http://`:
+  #
+  # ```ruby
+  # UrlExtract.scan("See www.example.com/x", prefixes: %w[www.], normalize: true).first.normalized_url # => "http://www.example.com/x"
+  # ```
+  #
+  # With `normalize: true`, the extractor finds the same URLs as without it. The README lists each normalization.
+  # A normalization that can not be performed, such as of a port past 65535 or of a host with a forbidden
+  # character, is skipped: that part stays as the text writes it, and each other part is normalized:
+  #
+  # ```ruby
+  # UrlExtract.scan("See HTTPS://Example.com:99999/a/../x", normalize: true).first.normalized_url # => "https://example.com:99999/x"
+  # ```
+  #
+  # With `normalize: true`, the query is in the encoding of the text, as a page in that encoding sends it.
+  # A host that is not ASCII needs `String#unicode_normalize`, which Ruby runs only in the main Ractor.
+  # In another Ractor, such a host raises `Ractor::IsolationError`. On Ruby 3.3, a Ractor can not load a gem:
+  # there, `require "url_extract/normalize"` in the main Ractor before the first Ractor that normalizes.
+  #
   # With `on_encoding_error:`, what a text that the extractor can not read as UTF-8 does. It gives no match,
   # and `:warn` warns at the line of the caller, `:skip` says nothing, and `:raise` raises
   # `UrlExtract::EncodingError` instead:
@@ -163,7 +195,7 @@ class UrlExtract
     return to_enum(:each) unless block_given?
 
     text = @reader.text
-    @reader.each_url { |url, index| yield Match.new(url, index, text) }
+    @reader.each_url { |url, index, normalized_url| yield Match.new(url, index, text, normalized_url) }
     self
   end
 

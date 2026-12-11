@@ -22,11 +22,13 @@ class UrlExtract
   class Match
     attr_reader url: String
 
+    attr_reader normalized_url: String?
+
     attr_reader range: Range[Integer]
 
     attr_reader text: String
 
-    def initialize: (String url, Integer index, String text) -> void
+    def initialize: (String url, Integer index, String text, ?String? normalized_url) -> void
 
     def to_s: () -> String
 

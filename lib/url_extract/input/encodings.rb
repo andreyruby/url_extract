@@ -44,7 +44,7 @@ class UrlExtract
           return super if @scanned_text.equal?(@text)
 
           encoding = @text.encoding
-          super { |url, index| yield url.encode(encoding), index }
+          super { |url, index, normalized_url| yield url.encode(encoding), index, normalized_url }
         end
 
         private

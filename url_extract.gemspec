@@ -13,8 +13,8 @@ Gem::Specification.new do |spec|
     A URL extractor / detector for plain text: finds each URL in a string,
     with its position. Trims the punctuation, unpaired brackets and HTML
     entities around a URL. Reads non-ASCII, localhost and IP URLs, www. links
-    as an option, and a text in another encoding. Linear time, no runtime
-    dependencies.
+    as an option, and a text in another encoding. Normalizes each URL as a
+    browser does, by the URL Standard, as an option. Linear time.
   DESC
   spec.homepage = "https://github.com/andreyruby/url_extract"
   spec.license = "MIT"

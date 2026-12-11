@@ -15,14 +15,14 @@ RSpec.describe UrlExtract::Validations::Options do
     it "takes each kind of value" do
       options = {
         prefixes: %w[https:// mailto: www. a.b+c], max_bytesize: nil, trim: ["...", "»"], trim_html_entities: false,
-        trim_brackets: false
+        trim_brackets: false, normalize: true
       }
 
       expect { described_class.check(options) }.not_to raise_error
     end
 
     it "raises an error for an unknown option, with the allowed options" do
-      hint = "[hint] Allowed options: :prefixes, :max_bytesize, :trim, :trim_html_entities, :trim_brackets, :on_encoding_error"
+      hint = "[hint] Allowed options: :prefixes, :max_bytesize, :trim, :trim_html_entities, :trim_brackets, :normalize, :on_encoding_error"
 
       expect(error(prefix: %w[www.])).to eq "Unknown option :prefix\n#{hint}"
       expect(error(:format => :html, "tags" => [])).to eq "Unknown options :format, \"tags\"\n#{hint}"
