@@ -79,7 +79,7 @@ RSpec.describe UrlExtract do
     it "finds no match after the last match that the caller takes" do
       expect(subject.first(1).map(&:url)).to eq %w[http://a.com/x]
 
-      expect(UrlExtract::Match).to have_received(:new).once.with("http://a.com/x", 0, text)
+      expect(UrlExtract::Match).to have_received(:new).once.with("http://a.com/x", 0, text, nil)
     end
   end
 
@@ -437,6 +437,90 @@ RSpec.describe UrlExtract do
     end
   end
 
+  context "with the normalize option" do
+    let(:text) { %(<a href="HTTP://A.com/x/../y?b=1&amp;c=&eacute;&#38;d=&quot;">http://a.com\\z&lt;w&gt;</a> www.b.com) }
+
+    context "with false, the default" do
+      let(:options) { {prefixes: %w[http:// www.]} }
+
+      it "gives each URL as the text writes it, with no normalized URL, and ends it at a backslash" do
+        expect(subject.map(&:url)).to eq %w[HTTP://A.com/x/../y?b=1&amp;c=&eacute;&#38;d= http://a.com www.b.com]
+        expect(subject.map(&:normalized_url)).to eq [nil, nil, nil]
+      end
+    end
+
+    context "with true" do
+      let(:options) { {prefixes: %w[http:// www.], normalize: true} }
+
+      it "decodes the character references, then normalizes each URL, and keeps the URL as the text writes it" do
+        expect(subject.to_a).to match [
+          have_attributes(normalized_url: "http://a.com/y?b=1&c=%C3%A9&d=", range: 9...54),
+          have_attributes(normalized_url: "http://a.com/", range: 62...74),
+          have_attributes(normalized_url: "http://www.b.com/", range: 90...99)
+        ]
+        expect(subject.map { |match| match.text[match.range] }).to eq subject.map(&:url)
+      end
+
+      it "finds the same URLs as without the option, and ends a URL at a backslash" do
+        without = described_class.scan(text, prefixes: %w[http:// www.])
+
+        expect(subject.map { |match| [match.url, match.range] }).to eq(without.map { |match| [match.url, match.range] })
+      end
+
+      it "gives a range that replaces the URL in the text" do
+        replaced_text = text.dup
+        subject.reverse_each { |match| replaced_text[match.range] = match.normalized_url }
+
+        expect(replaced_text).to eq %(<a href="http://a.com/y?b=1&c=%C3%A9&d=&quot;">http://a.com/\\z&lt;w&gt;</a> http://www.b.com/)
+      end
+
+      it "reads a backslash from a character reference as a slash, as a browser" do
+        expect(described_class.scan("http://a.com&#92;b", normalize: true).first.normalized_url).to eq "http://a.com/b"
+      end
+    end
+
+    context "with the prefix http:\\\\ listed" do
+      let(:text) { "See http:\\\\example.com/x and http:\\\\example.org" }
+
+      it "gives the URLs that start with it, as a browser reads them" do
+        expect(described_class.scan(text, normalize: true).to_a).to eq []
+        expect(described_class.scan(text, prefixes: ["http://", "http:\\\\"], normalize: true).map(&:normalized_url)).to eq %w[
+          http://example.com/x http://example.org/
+        ]
+      end
+    end
+
+    context "with a URL that a browser fails" do
+      let(:text) { "HTTP://A.com:99999/a/../x http://[::1/b/./y http://b.com/y" }
+      let(:options) { {normalize: true} }
+
+      it "keeps the port or the host that fails as the text writes it, and normalizes each other part" do
+        expect(subject.to_a).to match [
+          have_attributes(url: "HTTP://A.com:99999/a/../x", normalized_url: "http://a.com:99999/x", range: 0...25),
+          have_attributes(url: "http://[::1/b/./y", normalized_url: "http://[::1/b/y", range: 26...43),
+          have_attributes(url: "http://b.com/y", normalized_url: "http://b.com/y", range: 44...58)
+        ]
+      end
+    end
+
+    context "with the size limit" do
+      let(:text) { "http://a.com/&amp;x" }
+      let(:options) { {normalize: true, max_bytesize: 18} }
+
+      it "counts the bytes of the URL as the text writes it" do
+        expect(subject.to_a).to eq []
+      end
+    end
+
+    context "with an unknown value" do
+      let(:options) { {normalize: :html} }
+
+      it "raises an error" do
+        expect { subject }.to raise_error ArgumentError, /\AInvalid value for normalize: :html provided\n\[hint\] Provide true or false\z/
+      end
+    end
+  end
+
   context "with ASCII characters only, in another encoding" do
     let(:text) { "See https://a.com/x.".b }
 
@@ -572,6 +656,24 @@ RSpec.describe UrlExtract do
       RUBY
 
       expect(run_in_ruby(script)).to eq [%([["https://a.com/x"], ["www.a.com", "www.b.com"], [2...17]]\n), ""]
+    end
+
+    it "normalizes a URL with an ASCII host, with the normalization loaded ahead, as Ruby 3.3 needs" do
+      script = <<~RUBY
+        require "url_extract/normalize"
+        p value(Ractor.new { UrlExtract.scan("HTTPS://A.com/?b=1&amp;c=&eacute;x", normalize: true).map(&:normalized_url) })
+      RUBY
+
+      expect(run_in_ruby(script)).to eq [%(["https://a.com/?b=1&c=%C3%A9x"]\n), ""]
+    end
+
+    it "raises Ractor::IsolationError for a host that is not ASCII, as Ruby's unicode_normalize does" do
+      script = <<~RUBY
+        require "url_extract/normalize"
+        p value(Ractor.new { UrlExtract.scan("https://b\u00FCcher.example/", normalize: true).map(&:normalized_url) })
+      RUBY
+
+      expect(run_in_ruby(script).last).to include "Ractor::IsolationError"
     end
 
     it "raises an error of the options, and warns at the line of the caller" do

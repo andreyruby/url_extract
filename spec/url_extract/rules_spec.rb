@@ -7,8 +7,42 @@ RSpec.describe UrlExtract::Rules do
 
   it "builds the rules" do
     expect(subject).to have_attributes(
-      prefix_regexp: %r{https://|http://}i, max_bytesize: 8000, trim: an_instance_of(UrlExtract::Trimming::Trim)
+      prefix_regexp: %r{https://|http://}i, max_bytesize: 8000, trim: an_instance_of(UrlExtract::Trimming::Trim),
+      normalizer: nil
     )
+  end
+
+  context "with normalize" do
+    let(:options) { {prefixes: %w[https:// http:\\\\ mailto: www. localhost: 127.0.0.1:], normalize: true} }
+
+    it "builds the normalizer, with the start of a URL with no scheme: each prefix that does not start with a scheme" do
+      expect(subject.normalizer).to be_an_instance_of(UrlExtract::Normalization::Normalizer)
+      expect(subject.normalizer.instance_variable_get(:@schemeless_regexp)).to eq(/\A(?:www\.|localhost:|127\.0\.0\.1:)/i)
+    end
+  end
+
+  context "with normalize and only schemes as prefixes" do
+    let(:options) { {normalize: true} }
+
+    it "adds http:// to no URL" do
+      expect(subject.normalizer.instance_variable_get(:@schemeless_regexp)).to be_nil
+    end
+  end
+
+  it "loads the normalization only for an extractor that normalizes, and uri-idna only for a host that is not ASCII" do
+    script = <<~RUBY
+      require "url_extract"
+      loaded = ->(file) { $LOADED_FEATURES.any? { |path| path.end_with?(file) } }
+      UrlExtract.scan("See https://a.com/?b=1&amp;c=2", trim_html_entities: false).to_a
+      print loaded.call("/url_extract/normalization/normalizer.rb")
+      UrlExtract.scan("See https://a.com/?b=1&amp;c=2", normalize: true).to_a
+      print " ", loaded.call("/url_extract/normalization/normalizer.rb"), " ", loaded.call("/uri/idna.rb")
+      UrlExtract.scan("See https://bücher.example/x", normalize: true).to_a
+      print " ", loaded.call("/uri/idna.rb")
+    RUBY
+    output, status = Open3.capture2e(RbConfig.ruby, "-I", File.expand_path("../../lib", __dir__), "-e", script)
+
+    expect([output, status.success?]).to eq ["false true false true", true]
   end
 
   context "with no size limit" do
@@ -67,7 +101,7 @@ RSpec.describe UrlExtract::Rules do
     end
 
     it "builds rules that each Ractor can share", if: defined?(Ractor) do
-      rules = described_class.from(trim: ["!", "x" * 20])
+      rules = described_class.from(trim: ["!", "x" * 20], prefixes: %w[www.], normalize: true)
 
       expect([rules, described_class::DEFAULT]).to all(satisfy { |value| Ractor.shareable?(value) })
     end

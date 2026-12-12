@@ -58,6 +58,26 @@ RSpec.describe UrlExtract::Input::Encodings do
     end
   end
 
+  context "with normalize" do
+    let(:text) { "Я https://a.com/я?b=&#1103;&amp;c=&#255;d.".encode(Encoding::Windows_1251) }
+
+    it "gives the URL in the encoding of the text, with its query in that encoding, as a page in that encoding" do
+      match = matches(text, normalize: true).first
+
+      expect(match.normalized_url).to eq "https://a.com/%D1%8F?b=%FF&c=%26%23255%3Bd".encode(Encoding::Windows_1251)
+      expect(match.url).to eq "https://a.com/я?b=&#1103;&amp;c=&#255;d".encode(Encoding::Windows_1251)
+      expect(text[match.range]).to eq match.url
+    end
+  end
+
+  context "with normalize, in an encoding of Unicode" do
+    let(:text) { "Я https://a.com/я?b=я".encode(Encoding::UTF_16LE) }
+
+    it "gives the URL in the encoding of the text, with its query in UTF-8" do
+      expect(matches(text, normalize: true).map(&:normalized_url)).to eq ["https://a.com/%D1%8F?b=%D1%8F".encode(Encoding::UTF_16LE)]
+    end
+  end
+
   context "with a frozen text" do
     let(:text) { "See https://a.com/я".encode(Encoding::Windows_1251).freeze }
 

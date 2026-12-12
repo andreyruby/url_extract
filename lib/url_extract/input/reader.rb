@@ -2,7 +2,8 @@
 
 class UrlExtract
   module Input # :nodoc: all
-    # Reads the text of an extractor, and gives each URL in it, with its index in characters.
+    # Reads the text of an extractor, and gives each URL in it, with its index and its length in characters.
+    # With `normalize`, it gives the normalized URL too: the option changes no URL that it finds.
     #
     # It keeps a frozen copy of the text, so a change of the text during the scan or after it
     # does not change what a match holds. A frozen text needs no copy.
@@ -18,7 +19,7 @@ class UrlExtract
         @text, @scanned_text = read(text)
       end
 
-      # Gives each URL of the scanned text, and its index in characters.
+      # Gives each URL of the scanned text, its index in characters, and its normalized URL or nil.
       # The scan gives byte indexes. In a text of ASCII characters, they are the indexes in characters.
       # In another text, counting the characters between two URLs keeps the time linear.
       def each_url
@@ -34,7 +35,7 @@ class UrlExtract
           character_index += ascii ? gap_size : text.byteslice(byte_index, gap_size).length
           byte_index = url_byte_index
 
-          yield url, character_index
+          yield url, character_index, @rules.normalizer&.call(url, @text.encoding)
         end
       end
 
