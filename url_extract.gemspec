@@ -28,6 +28,9 @@ Gem::Specification.new do |spec|
 
   spec.files = Dir["lib/**/*.rb", "sig/**/*.rbs"] << "VERSION" << "README.md" << "LICENSE.txt"
   spec.require_paths = ["lib"]
+
+  # The hosts of the URL parser: the domain to ASCII of the WHATWG URL Standard, which browsers run
+  spec.add_dependency "uri-idna", "~> 0.3"
   spec.extra_rdoc_files = ["README.md"]
   spec.rdoc_options = ["--markup", "markdown", "--main", "README.md", "--title", "UrlExtract"]
 end
