@@ -272,6 +272,14 @@ RSpec.describe UrlExtract do
     end
   end
 
+  context "with a backslash in a URL" do
+    let(:text) { '{"text":"See https://a.com/x\\nhttps://b.com\\\\y"}' }
+
+    it "ends the URL at the backslash, which a text more often holds as an escape, as JSON does" do
+      expect(subject.map(&:url)).to eq %w[https://a.com/x https://b.com]
+    end
+  end
+
   context "with the removed ascii_only option" do
     let(:options) { {ascii_only: true} }
 
