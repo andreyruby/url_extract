@@ -154,6 +154,10 @@ UrlExtract.scan("&quot;https://example.com/x&quot;").map(&:url)
 UrlExtract.scan('<a href="https://example.com/x?a=1&amp;b=2">').map(&:url)
 # => ["https://example.com/x?a=1&amp;b=2"]
 
+# A backslash ends a URL: in a text, it is usually an escape, as in JSON
+UrlExtract.scan('{"text":"See https://example.com/x\nNext"}').map(&:url)
+# => ["https://example.com/x"]
+
 # Non-ASCII characters
 UrlExtract.scan("https://ru.wikipedia.org/wiki/Привет").map(&:url)
 # => ["https://ru.wikipedia.org/wiki/Привет"]
