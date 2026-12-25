@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## [Unreleased]
+## [0.1.2] - 2026-12-25
 
 - A quote in the host ends the URL: `https://example.com's page` gives `https://example.com`.
   A quote after the host stays, as in `https://en.wikipedia.org/wiki/Hawai'i`.
