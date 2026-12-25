@@ -60,6 +60,33 @@ RSpec.describe UrlExtract::Scanner do
     end
   end
 
+  context "with a quote in the host" do
+    let(:text) { "http://a.com's http://b.com:80’s «http://c.com»x http://d.com/it's http://e.com?q=it’s http://f.com#it's" }
+
+    it "ends the URL before the quote, and keeps a quote after the host" do
+      expect(subject.map(&:first)).to eq %w[
+        http://a.com http://b.com:80 http://c.com http://d.com/it's http://e.com?q=it’s http://f.com#it's
+      ]
+    end
+
+    context "with a text of ASCII characters only" do
+      let(:text) { "http://a.com's http://b.com/it's http://c.com?q=it's" }
+
+      it "ends the URL before the quote, and keeps a quote after the host" do
+        expect(subject.map(&:first)).to eq %w[http://a.com http://b.com/it's http://c.com?q=it's]
+      end
+    end
+
+    context "with other prefixes" do
+      let(:options) { {prefixes: %w[www. mailto: http://a.com/], trim: []} }
+      let(:text) { "www.b.com's mailto:o'neil@c.com http://a.com/it's" }
+
+      it "ends the URL only after a prefix that a host follows" do
+        expect(subject.map(&:first)).to eq %w[www.b.com mailto:o'neil@c.com http://a.com/it's]
+      end
+    end
+  end
+
   context "with other prefixes" do
     let(:options) { {prefixes: %w[ftp:// www.], trim: [], trim_brackets: false} }
     let(:text) { "http://a.com sftp://b.com www.c.com (WWW.d.com) xwww.e.com яwww.f.com «www.g.com www. www.-" }
@@ -137,7 +164,10 @@ RSpec.describe UrlExtract::Scanner do
   end
 
   it "uses regexps of the characters that Ruby runs in linear time" do
-    regexps = [described_class::CHARACTERS, described_class::ASCII_CHARACTERS]
+    regexps = [
+      described_class::CHARACTERS, described_class::ASCII_CHARACTERS,
+      described_class::HOST_AND_CHARACTERS, described_class::ASCII_HOST_AND_CHARACTERS
+    ]
 
     expect(regexps.map { |regexp| Regexp.linear_time?(regexp) }).to all(be true)
   end

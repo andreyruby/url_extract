@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## [Unreleased]
+
+- A quote in the host ends the URL: `https://example.com's page` gives `https://example.com`.
+  A quote after the host stays, as in `https://en.wikipedia.org/wiki/Hawai'i`.
+
 ## [0.1.1] - 2026-11-26
 
 - The default `trim` list removes the closing quotes `'`, `’`, `”`, `»` and `›` from the end of a URL.
