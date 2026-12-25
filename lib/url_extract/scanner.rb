@@ -21,10 +21,23 @@ class UrlExtract
     # which finds the same URLs there.
     ASCII_CHARACTERS = /[#{RFC3986_CHARACTERS}]*/
 
+    # The quotes that end a URL in its host, as in `https://example.com's page`. RFC 3986 allows `'` there,
+    # but no domain name holds a quote. After the host a quote stays, as in `https://example.com/it's`.
+    QUOTES = "'‘’“”«»‹›"
+
+    # The same characters after a prefix that a host follows: the host, then the rest from the first `/`, `?` or `#`.
+    HOST_AND_CHARACTERS =
+      %r{(?:[[#{RFC3986_CHARACTERS}]&&[^/?\##{QUOTES}]]|[[^\x00-\x7F]&&[^[:space:]#{QUOTES}]])*(?:[/?\#]#{CHARACTERS})?}
+    ASCII_HOST_AND_CHARACTERS = %r{[[#{RFC3986_CHARACTERS}]&&[^/?\#']]*(?:[/?\#]#{ASCII_CHARACTERS})?}
+
+    # The end of a prefix that a host follows, such as `https://` or `www.`, and not `mailto:` or `https://example.com/`.
+    HOST_PREFIX_ENDS = ["://", "."].freeze
+
     def initialize(text, rules)
       @scanner = StringScanner.new(text)
       @rules = rules
       @characters = text.ascii_only? ? ASCII_CHARACTERS : CHARACTERS
+      @host_and_characters = text.ascii_only? ? ASCII_HOST_AND_CHARACTERS : HOST_AND_CHARACTERS
     end
 
     def each_url(&)
@@ -39,7 +52,7 @@ class UrlExtract
     def scan_url
       prefix_finish = @scanner.pos
       byte_index = prefix_finish - @scanner.matched_size
-      rest_size = @scanner.match?(@characters)
+      rest_size = @scanner.match?(@scanner.matched.end_with?(*HOST_PREFIX_ENDS) ? @host_and_characters : @characters)
       text = @scanner.string
       finish = @rules.trim.call(text, byte_index, prefix_finish + rest_size)
       size = finish - byte_index
