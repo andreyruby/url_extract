@@ -4,6 +4,7 @@
 
 - A quote in the host ends the URL: `https://example.com's page` gives `https://example.com`.
   A quote after the host stays, as in `https://en.wikipedia.org/wiki/Hawai'i`.
+  A quote in the user name or password also ends the URL: write it as `%27`.
 
 ## [0.1.1] - 2026-11-26
 

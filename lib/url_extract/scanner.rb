@@ -4,7 +4,7 @@ class UrlExtract
   # Reads the text from its start to its end, and gives each URL to the block, with its byte index.
   #
   # The time is linear in the length of the text: the scan reads the characters after a prefix one time.
-  # It works with byte indexes, and makes one string for each URL: the URL.
+  # It works with byte indexes, and makes two strings for each URL: its prefix and the URL.
   class Scanner # :nodoc: all
     # The characters that RFC 3986 allows in a URL, as the content of a regexp character class:
     # - unreserved: letters, digits and `-._~` (https://www.rfc-editor.org/rfc/rfc3986#section-2.3)
@@ -28,6 +28,7 @@ class UrlExtract
     # The same characters after a prefix that a host follows: the host, then the rest from the first `/`, `?` or `#`.
     HOST_AND_CHARACTERS =
       %r{(?:[[#{RFC3986_CHARACTERS}]&&[^/?\##{QUOTES}]]|[[^\x00-\x7F]&&[^[:space:]#{QUOTES}]])*(?:[/?\#]#{CHARACTERS})?}
+
     ASCII_HOST_AND_CHARACTERS = %r{[[#{RFC3986_CHARACTERS}]&&[^/?\#']]*(?:[/?\#]#{ASCII_CHARACTERS})?}
 
     # The end of a prefix that a host follows, such as `https://` or `www.`, and not `mailto:` or `https://example.com/`.
@@ -52,7 +53,7 @@ class UrlExtract
     def scan_url
       prefix_finish = @scanner.pos
       byte_index = prefix_finish - @scanner.matched_size
-      rest_size = @scanner.match?(@scanner.matched.end_with?(*HOST_PREFIX_ENDS) ? @host_and_characters : @characters)
+      rest_size = @scanner.match?(rest_regexp)
       text = @scanner.string
       finish = @rules.trim.call(text, byte_index, prefix_finish + rest_size)
       size = finish - byte_index
@@ -60,6 +61,13 @@ class UrlExtract
 
       @scanner.pos = finish
       yield(text.byteslice(byte_index, size), byte_index)
+    end
+
+    # The regexp of the characters after the prefix that the scan found last.
+    def rest_regexp
+      host_follows = @scanner.matched.end_with?(*HOST_PREFIX_ENDS)
+
+      host_follows ? @host_and_characters : @characters
     end
 
     # The trim removed each character after the prefix, or the URL is longer than the limit, so no URL is there.
