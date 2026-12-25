@@ -146,7 +146,7 @@ UrlExtract.scan("(See https://en.wikipedia.org/wiki/Ruby_(programming_language))
 UrlExtract.scan("See 'https://example.com/x' and «https://en.wikipedia.org/wiki/Hawai'i»").map(&:url)
 # => ["https://example.com/x", "https://en.wikipedia.org/wiki/Hawai'i"]
 
-# A quote after the host name ends the URL
+# A quote in the host ends the URL
 UrlExtract.scan("Read https://example.com's page").map(&:url)
 # => ["https://example.com"]
 
